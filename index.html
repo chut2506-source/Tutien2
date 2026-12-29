@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Kiếm Đạo Độc Tôn - Game Tu Tiên 2D</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; -webkit-user-select: none; touch-action: none; }
+    body {
+      background: #0d1311;
+      color: #efe9dc;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+    #game-container {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      max-width: 960px;
+      max-height: 680px;
+      border: 1px solid #446257;
+      border-radius: 12px;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 45%, #23352f 0%, #101815 100%);
+      box-shadow: 0 16px 50px rgba(0, 0, 0, 0.55);
+    }
+    canvas { display: block; width: 100%; height: 100%; }
+    #ui {
+      position: absolute;
+      top: max(10px, env(safe-area-inset-top));
+      left: 12px;
+      right: 12px;
+      pointer-events: none;
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .panel {
+      background: rgba(13, 20, 18, 0.84);
+      border: 1px solid #527366;
+      padding: 9px 12px;
+      border-radius: 10px;
+      font-size: 12.5px;
+      line-height: 1.45;
+      backdrop-filter: blur(6px);
+    }
+    .realm { color: #f7d060; font-weight: 700; font-size: 14px; }
+    .bar-bg {
+      width: 145px;
+      height: 8px;
+      background: #283631;
+      border-radius: 99px;
+      overflow: hidden;
+      margin: 3px 0;
+    }
+    .hp-fill { height: 100%; background: linear-gradient(90deg, #c0392b, #ff6b6b); width: 100%; }
+    .xp-fill { height: 100%; background: linear-gradient(90deg, #1abc9c, #55efc4); width: 0%; }
+    #breakthrough-btn {
+      pointer-events: auto;
+      display: none;
+      margin-top: 6px;
+      padding: 7px 12px;
+      background: linear-gradient(45deg, #f39c12, #ffe066);
+      color: #141a18;
+      border: none;
+      border-radius: 7px;
+      font-weight: 800;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    #joy-zone {
+      position: absolute;
+      left: 24px;
+      bottom: calc(env(safe-area-inset-bottom, 16px) + 24px);
+      width: 126px;
+      height: 126px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(247, 208, 96, 0.38);
+      display: none;
+    }
+    body.is-touch #joy-zone { display: block; }
+    #joy-knob {
+      position: absolute;
+      left: 39px;
+      top: 39px;
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: rgba(247, 208, 96, 0.72);
+      box-shadow: 0 0 14px rgba(247, 208, 96, 0.45);
+    }
+    #msg {
+      position: absolute;
+      bottom: calc(env(safe-area-inset-bottom, 16px) + 24px);
+      left: 50%;
+      transform: translateX(-50%);
+      max-width: 90%;
+      text-align: center;
+      color: #ffe066;
+      font-weight: 700;
+      font-size: 15px;
+      text-shadow: 0 2px 8px #000;
+      pointer-events: none;
+    }
+    body.is-touch #msg { bottom: calc(env(safe-area-inset-bottom, 16px) + 168px); }
+    #overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(9, 14, 12, 0.9);
+      display: none;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 12px;
+      padding: 24px;
+      text-align: center;
+    }
+    #overlay h1 { color: #ff6b6b; font-size: 30px; }
+    .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 6px; }
+    button.btn-primary {
+      padding: 11px 22px;
+      font-size: 15px;
+      background: #2ecc71;
+      border: none;
+      border-radius: 8px;
+      color: #0d1411;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    button.btn-share {
+      padding: 11px 18px;
+      font-size: 14px;
+      background: #f7d060;
+      border: none;
+      border-radius: 8px;
+      color: #151b18;
+      font-weight: 700;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container">
+    <canvas id="game"></canvas>
+    <div id="ui">
+      <div class="panel">
+        <div class="realm" id="realm-text">Cảnh giới: Phàm Nhân</div>
+        <div>Khí huyết: <span id="hp-text">100/100</span></div>
+        <div class="bar-bg"><div class="hp-fill" id="hp-bar"></div></div>
+        <div>Tu vi: <span id="xp-text">0/50</span></div>
+        <div class="bar-bg"><div class="xp-fill" id="xp-bar"></div></div>
+        <button id="breakthrough-btn">⚡ ĐỘT PHÁ ĐỘ KIẾP ⚡</button>
+      </div>
+      <div class="panel" style="text-align: right;">
+        <div>Phi kiếm: <span id="sword-count" style="color:#74b9ff;font-weight:700;">1</span></div>
+        <div>Trảm yêu: <span id="kill-count" style="color:#ffe066;font-weight:700;">0</span></div>
+        <div style="font-size:11px;color:#b8c7c0;">Kỷ lục: <span id="best-text">Phàm Nhân (0)</span></div>
+      </div>
+    </div>
+    <div id="msg"></div>
+    <div id="joy-zone"><div id="joy-knob"></div></div>
+    <div id="overlay">
+      <h1>Đạo Hạnh Tiêu Tan</h1>
+      <div id="final-stats"></div>
+      <div class="actions">
+        <button class="btn-primary" onclick="resetGame()">Trọng Sinh Tu Luyện Lại</button>
+        <button class="btn-share" onclick="shareResult()">Sao Chép Thành Tích</button>
+      </div>
+      <div id="share-note" style="font-size:13px;color:#55efc4;min-height:18px;"></div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'kiem_dao_doc_ton_save_v1';
+    const REALMS = [
+      'Phàm Nhân', 'Luyện Khí Kỳ', 'Trúc Cơ Kỳ', 'Kim Đan Kỳ',
+      'Nguyên Anh Kỳ', 'Hóa Thần Kỳ', 'Luyện Hư Kỳ', 'Hợp Thể Kỳ',
+      'Đại Thừa Kỳ', 'Độ Kiếp Kỳ', 'Chân Tiên'
+    ];
+
+    const isTouchDevice = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+    if (isTouchDevice) document.body.classList.add('is-touch');
+
+    const container = document.getElementById('game-container');
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+    const joyZone = document.getElementById('joy-zone');
+    const joyKnob = document.getElementById('joy-knob');
+
+    let viewW = 800, viewH = 600;
+    function resize() {
+      const rect = container.getBoundingClientRect();
+      viewW = rect.width; viewH = rect.height;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = viewW * dpr; canvas.height = viewH * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    resize();
+    window.addEventListener('resize', resize);
+
+    let bestSave = { realmIndex: 0, kills: 0 };
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) bestSave = { ...bestSave, ...JSON.parse(raw) };
+    } catch (_) {}
+
+    const keys = {};
+    window.addEventListener('keydown', e => { keys[e.key.toLowerCase()] = true; });
+    window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+    let joyActive = false, joyId = null, joyVector = { x: 0, y: 0 };
+    const maxJoyDist = 39;
+    function updateKnob(cx0, cy0) {
+      const r = joyZone.getBoundingClientRect();
+      let dx = cx0 - (r.left + r.width / 2), dy = cy0 - (r.top + r.height / 2);
+      const d = Math.hypot(dx, dy);
+      if (d > maxJoyDist) { dx = (dx / d) * maxJoyDist; dy = (dy / d) * maxJoyDist; }
+      joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+      joyVector.x = d > 4 ? dx / maxJoyDist : 0;
+      joyVector.y = d > 4 ? dy / maxJoyDist : 0;
+    }
+    joyZone.addEventListener('touchstart', e => {
+      const t = e.changedTouches[0]; joyActive = true; joyId = t.identifier; updateKnob(t.clientX, t.clientY);
+    }, { passive: false });
+    window.addEventListener('touchmove', e => {
+      if (!joyActive) return;
+      for (const t of e.changedTouches) if (t.identifier === joyId) { updateKnob(t.clientX, t.clientY); break; }
+    }, { passive: false });
+    function endJoy(e) {
+      for (const t of e.changedTouches) if (t.identifier === joyId) {
+        joyActive = false; joyId = null; joyVector = { x: 0, y: 0 }; joyKnob.style.transform = 'translate(0,0)'; break;
+      }
+    }
+    window.addEventListener('touchend', endJoy);
+    window.addEventListener('touchcancel', endJoy);
+
+    let player, enemies, projectiles, orbs, particles, lightningTimer, spawnTimer, shootTimer, kills, gameOver, msgTimer;
+
+    function showMessage(text) { document.getElementById('msg').textContent = text; msgTimer = 130; }
+
+    function saveBest() {
+      if (player.realmIndex > bestSave.realmIndex || (player.realmIndex === bestSave.realmIndex && kills > bestSave.kills)) {
+        bestSave = { realmIndex: player.realmIndex, kills };
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(bestSave)); } catch (_) {}
+      }
+    }
+
+    function resetGame() {
+      player = { x: viewW / 2, y: viewH / 2, r: 14, speed: 3.3, hp: 100, maxHp: 100, xp: 0, maxXp: 50, realmIndex: 0, swords: 1, damage: 26, invuln: 0 };
+      enemies = []; projectiles = []; orbs = []; particles = [];
+      lightningTimer = 0; spawnTimer = 0; shootTimer = 0; kills = 0; gameOver = false; msgTimer = 0;
+      document.getElementById('overlay').style.display = 'none';
+      document.getElementById('share-note').textContent = '';
+      document.getElementById('breakthrough-btn').style.display = 'none';
+      showMessage(isTouchDevice ? 'Kéo cần trái để di chuyển!' : 'Dùng WASD / Mũi tên để di chuyển!');
+      updateUI();
+    }
+
+    document.getElementById('breakthrough-btn').addEventListener('click', () => {
+      if (player.xp >= player.maxXp && player.realmIndex < REALMS.length - 1) {
+        player.xp -= player.maxXp; player.realmIndex++;
+        player.maxXp = Math.floor(player.maxXp * 1.65);
+        player.maxHp += 45; player.hp = player.maxHp; player.damage += 16;
+        player.swords = Math.min(8, player.swords + 1);
+        lightningTimer = 26;
+        document.getElementById('breakthrough-btn').style.display = 'none';
+        showMessage(`⚡ Độ kiếp thành công: ${REALMS[player.realmIndex]}!`);
+        for (let i = 0; i < 34; i++) {
+          const a = Math.random() * Math.PI * 2, s = 2 + Math.random() * 4.5;
+          particles.push({ x: player.x, y: player.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 42, color: '#ffe066', size: 4 });
+        }
+        saveBest(); updateUI();
+      }
+    });
+
+    function shareResult() {
+      const text = `Ta vừa tu luyện trong Kiếm Đạo Độc Tôn đạt ${REALMS[player.realmIndex]}, trảm ${kills} yêu thú!`;
+      navigator.clipboard?.writeText(text).then(() => {
+        document.getElementById('share-note').textContent = 'Đã sao chép thành tích để dán gửi bạn bè!';
+      }).catch(() => {
+        document.getElementById('share-note').textContent = text;
+      });
+    }
+
+    function spawnEnemy() {
+      const side = Math.floor(Math.random() * 4);
+      let x = side === 1 ? viewW + 20 : side === 3 ? -20 : Math.random() * viewW;
+      let y = side === 0 ? -20 : side === 2 ? viewH + 20 : Math.random() * viewH;
+      const scale = 1 + player.realmIndex * 0.35;
+      enemies.push({ x, y, r: 12 + Math.random() * 5, hp: 25 * scale, speed: 1.05 + Math.random() * 0.55 + player.realmIndex * 0.07, color: Math.random() > 0.3 ? '#c0392b' : '#8e44ad' });
+    }
+
+    function shootSwords() {
+      if (!enemies.length) return;
+      let nearest = enemies[0], minD = Infinity;
+      for (const e of enemies) { const d = Math.hypot(e.x - player.x, e.y - player.y); if (d < minD) { minD = d; nearest = e; } }
+      const base = Math.atan2(nearest.y - player.y, nearest.x - player.x);
+      for (let i = 0; i < player.swords; i++) {
+        const angle = base + (i - (player.swords - 1) / 2) * 0.22;
+        projectiles.push({ x: player.x, y: player.y, vx: Math.cos(angle) * 8, vy: Math.sin(angle) * 8, angle, life: 80, damage: player.damage });
+      }
+    }
+
+    function updateUI() {
+      document.getElementById('realm-text').textContent = `Cảnh giới: ${REALMS[player.realmIndex]}`;
+      document.getElementById('hp-text').textContent = `${Math.ceil(player.hp)}/${player.maxHp}`;
+      document.getElementById('hp-bar').style.width = `${Math.max(0, (player.hp / player.maxHp) * 100)}%`;
+      document.getElementById('xp-text').textContent = `${Math.floor(player.xp)}/${player.maxXp}`;
+      document.getElementById('xp-bar').style.width = `${Math.min(100, (player.xp / player.maxXp) * 100)}%`;
+      document.getElementById('sword-count').textContent = player.swords;
+      document.getElementById('kill-count').textContent = kills;
+      document.getElementById('best-text').textContent = `${REALMS[bestSave.realmIndex]} (${bestSave.kills})`;
+      const btn = document.getElementById('breakthrough-btn');
+      if (player.xp >= player.maxXp && player.realmIndex < REALMS.length - 1) btn.style.display = 'block';
+    }
+
+    function update() {
+      if (gameOver) return;
+      let mx = joyVector.x, my = joyVector.y;
+      if (keys['w'] || keys['arrowup']) my -= 1;
+      if (keys['s'] || keys['arrowdown']) my += 1;
+      if (keys['a'] || keys['arrowleft']) mx -= 1;
+      if (keys['d'] || keys['arrowright']) mx += 1;
+      const mLen = Math.hypot(mx, my);
+      if (mLen > 1) { mx /= mLen; my /= mLen; }
+      player.x = Math.max(player.r, Math.min(viewW - player.r, player.x + mx * player.speed));
+      player.y = Math.max(player.r, Math.min(viewH - player.r, player.y + my * player.speed));
+
+      if (player.invuln > 0) player.invuln--;
+      if (lightningTimer > 0) lightningTimer--;
+      if (msgTimer > 0 && --msgTimer === 0) document.getElementById('msg').textContent = '';
+
+      if (++spawnTimer >= Math.max(20, 62 - player.realmIndex * 5)) { spawnEnemy(); spawnTimer = 0; }
+      if (++shootTimer >= 27) { shootSwords(); shootTimer = 0; }
+
+      for (let i = projectiles.length - 1; i >= 0; i--) {
+        const p = projectiles[i]; p.x += p.vx; p.y += p.vy; p.life--;
+        let hit = false;
+        for (let j = enemies.length - 1; j >= 0; j--) {
+          const e = enemies[j];
+          if (Math.hypot(p.x - e.x, p.y - e.y) < e.r + 8) {
+            e.hp -= p.damage; hit = true;
+            particles.push({ x: p.x, y: p.y, vx: (Math.random()-0.5)*3, vy: (Math.random()-0.5)*3, life: 14, color: '#74b9ff', size: 3 });
+            if (e.hp <= 0) { kills++; saveBest(); orbs.push({ x: e.x, y: e.y, val: 12 + player.realmIndex * 4 }); enemies.splice(j, 1); }
+            break;
+          }
+        }
+        if (hit || p.life <= 0) projectiles.splice(i, 1);
+      }
+
+      for (const e of enemies) {
+        const a = Math.atan2(player.y - e.y, player.x - e.x);
+        e.x += Math.cos(a) * e.speed; e.y += Math.sin(a) * e.speed;
+        if (Math.hypot(player.x - e.x, player.y - e.y) < player.r + e.r && player.invuln === 0) {
+          player.hp -= 12; player.invuln = 30;
+          if (player.hp <= 0) {
+            player.hp = 0; gameOver = true; saveBest();
+            document.getElementById('final-stats').textContent = `Cảnh giới: ${REALMS[player.realmIndex]} | Trảm yêu: ${kills}`;
+            document.getElementById('overlay').style.display = 'flex';
+          }
+        }
+      }
+
+      for (let i = orbs.length - 1; i >= 0; i--) {
+        const o = orbs[i], d = Math.hypot(player.x - o.x, player.y - o.y);
+        if (d < 125) { o.x += ((player.x - o.x) / d) * 5.2; o.y += ((player.y - o.y) / d) * 5.2; }
+        if (d < player.r + 8) { player.xp += o.val; orbs.splice(i, 1); }
+      }
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i]; pt.x += pt.vx; pt.y += pt.vy;
+        if (--pt.life <= 0) particles.splice(i, 1);
+      }
+      updateUI();
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, viewW, viewH);
+      ctx.strokeStyle = 'rgba(247, 208, 96, 0.25)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(player.x, player.y, player.r + 12, 0, Math.PI * 2); ctx.stroke();
+
+      if (lightningTimer > 0) {
+        ctx.strokeStyle = `rgba(130, 204, 221, ${lightningTimer / 26})`;
+        ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(player.x, 0); ctx.lineTo(player.x - 16, player.y * 0.5); ctx.lineTo(player.x + 12, player.y * 0.78); ctx.lineTo(player.x, player.y); ctx.stroke();
+      }
+
+      for (const o of orbs) { ctx.fillStyle = '#2ecc71'; ctx.beginPath(); ctx.arc(o.x, o.y, 5, 0, Math.PI * 2); ctx.fill(); }
+      for (const p of projectiles) {
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.angle); ctx.fillStyle = '#85c1e9';
+        ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(-8, -4); ctx.lineTo(-4, 0); ctx.lineTo(-8, 4); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+      for (const e of enemies) { ctx.fillStyle = e.color; ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2); ctx.fill(); }
+      ctx.fillStyle = player.invuln > 0 && Math.floor(player.invuln / 4) % 2 === 0 ? '#fff' : '#ecf0f1';
+      ctx.beginPath(); ctx.arc(player.x, player.y, player.r, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#f7d060'; ctx.lineWidth = 3; ctx.stroke();
+
+      for (const pt of particles) {
+        ctx.fillStyle = pt.color; ctx.globalAlpha = pt.life / 42;
+        ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
+      }
+    }
+
+    function loop() { update(); draw(); requestAnimationFrame(loop); }
+    resetGame(); loop();
+  </script>
+</body>
+</html>
